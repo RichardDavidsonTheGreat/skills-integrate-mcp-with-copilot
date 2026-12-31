@@ -1,8 +1,26 @@
 document.addEventListener("DOMContentLoaded", () => {
   const activitiesList = document.getElementById("activities-list");
-  const activitySelect = document.getElementById("activity");
+  const signupDialog = document.getElementById("signup-dialog");
   const signupForm = document.getElementById("signup-form");
   const messageDiv = document.getElementById("message");
+  const signupMessage = document.getElementById("signup-message");
+  const submitButton = signupForm.querySelector('button[type="submit"]');
+  let selectedActivity = "";
+  let isSubmitting = false;
+  let messageTimeout;
+
+  function showMessage(message, type) {
+    clearTimeout(messageTimeout);
+    messageDiv.textContent = message;
+    messageDiv.className = `message ${type}`;
+    messageTimeout = setTimeout(() => {
+      messageDiv.classList.add("hidden");
+    }, 5000);
+  }
+
+  document.getElementById("cancel-signup").addEventListener("click", () => {
+    signupDialog.close();
+  });
 
   // Function to fetch activities from API
   async function fetchActivities() {
@@ -47,13 +65,19 @@ document.addEventListener("DOMContentLoaded", () => {
           </div>
         `;
 
+        const registerButton = document.createElement("button");
+        registerButton.type = "button";
+        registerButton.textContent = "Register Student";
+        registerButton.addEventListener("click", () => {
+          if (isSubmitting) return;
+          selectedActivity = name;
+          signupForm.reset();
+          signupMessage.className = "message hidden";
+          document.getElementById("signup-activity").textContent = name;
+          signupDialog.showModal();
+        });
+        activityCard.appendChild(registerButton);
         activitiesList.appendChild(activityCard);
-
-        // Add option to select dropdown
-        const option = document.createElement("option");
-        option.value = name;
-        option.textContent = name;
-        activitySelect.appendChild(option);
       });
 
       // Add event listeners to delete buttons
@@ -86,26 +110,15 @@ document.addEventListener("DOMContentLoaded", () => {
       const result = await response.json();
 
       if (response.ok) {
-        messageDiv.textContent = result.message;
-        messageDiv.className = "success";
+        showMessage(result.message, "success");
 
         // Refresh activities list to show updated participants
         fetchActivities();
       } else {
-        messageDiv.textContent = result.detail || "An error occurred";
-        messageDiv.className = "error";
+        showMessage(result.detail || "An error occurred", "error");
       }
-
-      messageDiv.classList.remove("hidden");
-
-      // Hide message after 5 seconds
-      setTimeout(() => {
-        messageDiv.classList.add("hidden");
-      }, 5000);
     } catch (error) {
-      messageDiv.textContent = "Failed to unregister. Please try again.";
-      messageDiv.className = "error";
-      messageDiv.classList.remove("hidden");
+      showMessage("Failed to unregister. Please try again.", "error");
       console.error("Error unregistering:", error);
     }
   }
@@ -115,7 +128,11 @@ document.addEventListener("DOMContentLoaded", () => {
     event.preventDefault();
 
     const email = document.getElementById("email").value;
-    const activity = document.getElementById("activity").value;
+    const activity = selectedActivity;
+    if (isSubmitting) return;
+    isSubmitting = true;
+    submitButton.disabled = true;
+    signupMessage.className = "message hidden";
 
     try {
       const response = await fetch(
@@ -130,28 +147,33 @@ document.addEventListener("DOMContentLoaded", () => {
       const result = await response.json();
 
       if (response.ok) {
-        messageDiv.textContent = result.message;
-        messageDiv.className = "success";
+        signupDialog.close();
+        showMessage(result.message, "success");
         signupForm.reset();
 
         // Refresh activities list to show updated participants
         fetchActivities();
       } else {
-        messageDiv.textContent = result.detail || "An error occurred";
-        messageDiv.className = "error";
+        const message = result.detail || "An error occurred";
+        if (signupDialog.open) {
+          signupMessage.textContent = message;
+          signupMessage.className = "message error";
+        } else {
+          showMessage(message, "error");
+        }
       }
-
-      messageDiv.classList.remove("hidden");
-
-      // Hide message after 5 seconds
-      setTimeout(() => {
-        messageDiv.classList.add("hidden");
-      }, 5000);
     } catch (error) {
-      messageDiv.textContent = "Failed to sign up. Please try again.";
-      messageDiv.className = "error";
-      messageDiv.classList.remove("hidden");
+      const message = "Failed to sign up. Please try again.";
+      if (signupDialog.open) {
+        signupMessage.textContent = message;
+        signupMessage.className = "message error";
+      } else {
+        showMessage(message, "error");
+      }
       console.error("Error signing up:", error);
+    } finally {
+      isSubmitting = false;
+      submitButton.disabled = false;
     }
   });
 
